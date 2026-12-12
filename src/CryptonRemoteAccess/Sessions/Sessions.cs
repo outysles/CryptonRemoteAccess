@@ -92,20 +92,26 @@ public sealed class RdpSession : SessionBase
             if (!string.IsNullOrEmpty(c.Domain)) ocx.Domain = c.Domain;
             ocx.DesktopWidth = Math.Clamp(_ax.Width, 640, 8192);
             ocx.DesktopHeight = Math.Clamp(_ax.Height, 480, 8192);
-            ocx.ColorDepth = c.RdpColorDepth is 15 or 16 or 24 or 32 ? c.RdpColorDepth : 32;
+            // Bağlantı düzenleyicisinde ayar gösterilmez; her oturum için sabit profil:
+            // 32 bit renk, akıllı yeniden boyutlandırma, pano açık, sürücü/yazıcı kapalı, yönetici oturumu kapalı.
+            ocx.ColorDepth = 32;
             ocx.ConnectingText = "Bağlanıyor…";
 
             var adv = ocx.AdvancedSettings2;
             adv.RDPPort = c.EffectivePort;
             adv.SmartSizing = true;
-            adv.RedirectDrives = c.RdpRedirectDrives;
-            adv.RedirectPrinters = c.RdpRedirectPrinters;
-            TrySet(() => adv.RedirectClipboard = c.RdpRedirectClipboard);
-            TrySet(() => ocx.AdvancedSettings9.RedirectClipboard = c.RdpRedirectClipboard);
+            adv.RedirectDrives = false;
+            adv.RedirectPrinters = false;
+            TrySet(() => adv.RedirectClipboard = true);
+            TrySet(() => ocx.AdvancedSettings9.RedirectClipboard = true);
             TrySet(() => adv.EnableAutoReconnect = true);
+            // Görüntü kalitesi (font düzeltme) + düşük bant genişliği yükünü azaltan görsel efektlerin kapatılması.
+            const int perfFlags = 0x01 | 0x02 | 0x04 | 0x08 | 0x80;
+            TrySet(() => ocx.AdvancedSettings5.PerformanceFlags = perfFlags);
+            TrySet(() => adv.Compress = 1);
+            TrySet(() => adv.BitmapPersistence = 1);
             // 2 = sunucu kimliği doğrulanamazsa kullanıcıyı uyar (sessizce kabul etme).
             TrySet(() => ocx.AdvancedSettings9.AuthenticationLevel = 2);
-            if (c.RdpAdminSession) TrySet(() => ocx.AdvancedSettings9.ConnectToAdministerServer = true);
 
             var ns = (IMsRdpClientNonScriptable3)ocx;
             ns.set_EnableCredSspSupport(true);

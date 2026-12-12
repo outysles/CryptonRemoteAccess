@@ -118,12 +118,6 @@ public sealed class ConnectionEditor : ObservableObject
     public bool RdpRedirectPrinters { get; set; }
     public bool RdpAdminSession { get; set; }
     public int RdpColorDepth { get; set; } = 32;
-    public static IReadOnlyList<KeyValuePair<int, string>> ColorDepths { get; } = new[]
-    {
-        new KeyValuePair<int, string>(32, "32 bit (en yüksek kalite)"),
-        new(24, "24 bit"),
-        new(16, "16 bit (yavaş bağlantılar için)"),
-    };
     public List<FolderOption> FolderOptions { get; set; } = new();
     public FolderOption? Folder { get; set; }
 
