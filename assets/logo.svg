@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Crypton Remote Access logosu: sekizgen çerçeve içinde terminal işareti. Antrasit zemin, asit yeşili vurgu. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" rx="28" fill="#1C1D1F"/>
+  <path fill="#A6FF00" fill-rule="evenodd"
+        d="M100 36 H156 L220 100 V156 L156 220 H100 L36 156 V100 Z
+           M107 54 L54 107 V149 L107 202 H149 L202 149 V107 L149 54 Z"/>
+  <path fill="#A6FF00" d="M84 98 L100 84 L148 128 L100 172 L84 158 L117 128 Z"/>
+  <rect x="140" y="152" width="40" height="16" fill="#E4E6EA"/>
+</svg>

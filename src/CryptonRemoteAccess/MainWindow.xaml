@@ -1,0 +1,63 @@
+<Window x:Class="Crypton.RemoteAccess.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Crypton.RemoteAccess.App.ViewModels"
+        xmlns:v="clr-namespace:Crypton.RemoteAccess.App.Views"
+        Title="Crypton Remote Access"
+        Style="{StaticResource CryptonWindow}"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="1280" Height="800" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:SetupViewModel}"><v:SetupView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UnlockViewModel}"><v:UnlockView/></DataTemplate>
+    </Window.Resources>
+    <DockPanel>
+        <!-- Üst çubuk -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+            <DockPanel LastChildFill="False">
+                <Image Source="{StaticResource LogoImage}" Width="28" Height="28" DockPanel.Dock="Left"/>
+                <TextBlock Text="CRYPTON" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="10,0,0,0" DockPanel.Dock="Left"/>
+                <TextBlock Text="REMOTE ACCESS" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="8,2,0,0" DockPanel.Dock="Left"/>
+
+                <Button DockPanel.Dock="Right" Content="Kilitle  (Ctrl+L)" Click="Lock_Click" Margin="10,0,0,0"
+                        Visibility="{Binding App.IsUnlocked, Converter={StaticResource BoolToVis}}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconOnlyButton}" Content="&#xE713;" ToolTip="Ayarlar ve güvenlik"
+                        Command="{Binding Workspace.ToggleSettings}" Visibility="{Binding App.IsUnlocked, Converter={StaticResource BoolToVis}}"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{StaticResource TextDim}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding App.IsUnlocked}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource Accent}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Foreground="{StaticResource TextDim}" FontSize="12" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="Kasa kilitli"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding App.IsUnlocked}" Value="True">
+                                        <Setter Property="Text" Value="{Binding Workspace.LiveSessionCount, StringFormat='Kasa açık · {0} aktif oturum'}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <!-- Çalışma alanı: kilitlenince gizlenir (gömülü oturumlar kapanmaz) -->
+            <v:WorkspaceView DataContext="{Binding Workspace}" Visibility="{Binding DataContext.IsGateVisible, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVis}}"/>
+            <ContentControl Content="{Binding Gate}" Focusable="False" Background="{StaticResource Bg0}"
+                            Visibility="{Binding IsGateVisible, Converter={StaticResource BoolToVis}}"/>
+        </Grid>
+    </DockPanel>
+</Window>

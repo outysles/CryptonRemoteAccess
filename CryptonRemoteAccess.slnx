@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Crypton.RemoteAccess.Core/Crypton.RemoteAccess.Core.csproj" />
+    <Project Path="src/CryptonRemoteAccess/CryptonRemoteAccess.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Crypton.RemoteAccess.Tests/Crypton.RemoteAccess.Tests.csproj" />
+  </Folder>
+</Solution>
