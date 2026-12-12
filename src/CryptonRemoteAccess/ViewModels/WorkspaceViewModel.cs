@@ -865,6 +865,27 @@ public sealed class SettingsViewModel : ObservableObject
         OpenData = new RelayCommand(() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{_app.DataDir}\"") { UseShellExecute = true }));
     }
 
+    private int _section;
+
+    /// <summary>Alt menü: 0 Genel, 1 Ana parola, 2 Yedek ve veriler, 3 Güvenlik olayları.</summary>
+    public int Section
+    {
+        get => _section;
+        set
+        {
+            if (!Set(ref _section, value)) return;
+            Status = null;
+            Raise(nameof(IsGeneral));
+            Raise(nameof(IsPassword));
+            Raise(nameof(IsData));
+            Raise(nameof(IsEvents));
+        }
+    }
+    public bool IsGeneral => Section == 0;
+    public bool IsPassword => Section == 1;
+    public bool IsData => Section == 2;
+    public bool IsEvents => Section == 3;
+
     public int InactivityMinutes { get; set; }
     public int ClipboardSeconds { get; set; }
     public bool DisconnectOnLock { get; set; }

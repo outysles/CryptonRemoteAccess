@@ -546,10 +546,30 @@
                         </ScrollViewer>
 
                         <!-- Ayarlar -->
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
-                                      Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Margin="28,22,28,28" HorizontalAlignment="Stretch" DataContext="{Binding Settings}">
-                                <TextBlock Style="{StaticResource H1}" Text="Ayarlar ve güvenlik"/>
+                        <Grid Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVis}}">
+                        <Grid DataContext="{Binding Settings}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Alt menü -->
+                            <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+                                <StackPanel Margin="0,16,0,0">
+                                    <TextBlock Text="AYARLAR" Foreground="{StaticResource TextDim}" FontSize="11" Margin="16,0,0,8"/>
+                                    <ListBox SelectedIndex="{Binding Section}">
+                                        <ListBoxItem Content="Genel"/>
+                                        <ListBoxItem Content="Ana parola"/>
+                                        <ListBoxItem Content="Yedek ve veriler"/>
+                                        <ListBoxItem Content="Güvenlik olayları"/>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                            <StackPanel Margin="28,22,28,28" HorizontalAlignment="Stretch">
+                                <StackPanel Visibility="{Binding IsGeneral, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource H1}" Text="Genel"/>
                                 <Border Style="{StaticResource Card}" Padding="18,12">
                                     <StackPanel>
                                         <Grid>
@@ -566,8 +586,10 @@
                                         <Button Style="{StaticResource AccentButton}" Content="Ayarları kaydet" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
                                     </StackPanel>
                                 </Border>
+                                </StackPanel>
 
-                                <TextBlock Text="Ana parolayı değiştir" Style="{StaticResource Caption}" Margin="2,18,0,6"/>
+                                <StackPanel Visibility="{Binding IsPassword, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource H1}" Text="Ana parolayı değiştir"/>
                                 <Border Style="{StaticResource Card}" Padding="18,6,18,18">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Label}" Text="Mevcut ana parola *"/>
@@ -582,8 +604,10 @@
                                         <Button Content="Ana parolayı değiştir" Click="ChangePw_Click" HorizontalAlignment="Left" Margin="0,12,0,0" IsEnabled="{Binding Busy, Converter={StaticResource InverseBool}}"/>
                                     </StackPanel>
                                 </Border>
+                                </StackPanel>
 
-                                <TextBlock Text="Yedek ve veriler" Style="{StaticResource Caption}" Margin="2,18,0,6"/>
+                                <StackPanel Visibility="{Binding IsData, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource H1}" Text="Yedek ve veriler"/>
                                 <Border Style="{StaticResource Card}" Padding="18,12">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Hint}" Text="Yedek, kasa dosyasının şifreli kopyasıdır ve alındığı andaki ana parolayla açılır."/>
@@ -594,6 +618,19 @@
                                         <TextBlock Text="{Binding DataDir}" FontSize="11" Foreground="{StaticResource TextFaint}" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </Border>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding IsEvents, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource H1}" Text="Güvenlik olayları"/>
+                                <DataGrid ItemsSource="{Binding Events}" MaxHeight="560">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Zaman" Binding="{Binding Time, StringFormat='dd.MM.yyyy HH:mm:ss'}" Width="Auto" MinWidth="130"/>
+                                        <DataGridTextColumn Header="Olay" Binding="{Binding TypeText}" Width="Auto" MinWidth="170"/>
+                                        <DataGridTextColumn Header="Sonuç" Binding="{Binding ResultText}" Width="Auto" MinWidth="80"/>
+                                        <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="*" MinWidth="200"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                </StackPanel>
 
                                 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="2,12,0,0">
                                     <TextBlock.Style>
@@ -605,18 +642,10 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-
-                                <TextBlock Text="Güvenlik olayları" Style="{StaticResource Caption}" Margin="2,18,0,6"/>
-                                <DataGrid ItemsSource="{Binding Events}" MaxHeight="320">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Zaman" Binding="{Binding Time, StringFormat='dd.MM.yyyy HH:mm:ss'}" Width="Auto" MinWidth="130"/>
-                                        <DataGridTextColumn Header="Olay" Binding="{Binding TypeText}" Width="Auto" MinWidth="170"/>
-                                        <DataGridTextColumn Header="Sonuç" Binding="{Binding ResultText}" Width="Auto" MinWidth="80"/>
-                                        <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Detail}" Width="*" MinWidth="200"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
                             </StackPanel>
                         </ScrollViewer>
+                        </Grid>
+                        </Grid>
                     </Grid>
                 </Grid>
             </DockPanel>
