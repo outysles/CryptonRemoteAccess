@@ -113,20 +113,6 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <!-- Durum satırı -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding StatusIsError}" Value="True"><Setter Property="Foreground" Value="{StaticResource Danger}"/></DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-        </Border>
-
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280" MinWidth="180"/>
@@ -280,7 +266,7 @@
                                     </Style.Triggers>
                                 </Style>
                             </ScrollViewer.Style>
-                            <StackPanel Margin="28,22,28,28" MaxWidth="960" HorizontalAlignment="Left">
+                            <StackPanel Margin="28,22,28,28" HorizontalAlignment="Stretch">
                                 <DockPanel Margin="0,0,0,18" LastChildFill="True">
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Image Source="{StaticResource LogoImage}" Width="36" Height="36" Margin="0,0,14,0"/>
@@ -330,23 +316,26 @@
                                            Visibility="{Binding HasDashboardFolders, Converter={StaticResource BoolToVis}}"/>
                                 <ItemsControl ItemsSource="{Binding DashboardFolders}" Margin="0,0,0,20"
                                               Visibility="{Binding HasDashboardFolders, Converter={StaticResource BoolToVis}}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Style="{StaticResource Card}" Padding="14,12" MinWidth="180" Margin="0,0,10,10" Cursor="Hand"
+                                            <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,8" HorizontalAlignment="Stretch" Cursor="Hand"
                                                     MouseLeftButtonUp="DashboardFolder_MouseLeftButtonUp"
                                                     ToolTip="Klasörü aç">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource TextDim}" Margin="0,0,10,0"/>
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="200"/>
+                                                <DockPanel LastChildFill="False">
+                                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource TextDim}"
+                                                               Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding ConnectionCountText}" FontSize="11.5" Foreground="{StaticResource TextFaint}" Margin="0,2,0,0"/>
                                                     </StackPanel>
-                                                </StackPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="12"
+                                                               Foreground="{StaticResource TextFaint}" VerticalAlignment="Center"/>
+                                                </DockPanel>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -355,7 +344,7 @@
                                 <TextBlock Text="Erişilebilen sunucular" Style="{StaticResource Caption}" Margin="2,0,0,8"/>
 
                                 <StackPanel Visibility="{Binding HasDashboardConnections, Converter={StaticResource InverseBoolToVis}}"
-                                            HorizontalAlignment="Left" Margin="0,8,0,0" MaxWidth="520">
+                                            HorizontalAlignment="Left" Margin="0,8,0,0">
                                     <TextBlock Text="Henüz bağlantı yok" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                     <Button Style="{StaticResource AccentButton}" Command="{Binding NewConnection}" HorizontalAlignment="Left" Margin="0,6,0,0"
                                             AutomationProperties.Name="İlk bağlantıyı ekle">
@@ -368,9 +357,14 @@
 
                                 <ItemsControl ItemsSource="{Binding DashboardConnections}"
                                               Visibility="{Binding HasDashboardConnections, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8"
+                                            <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8" HorizontalAlignment="Stretch"
                                                     MouseLeftButtonDown="DashboardConnection_MouseLeftButtonDown"
                                                     Cursor="Hand">
                                                 <Grid>
@@ -387,9 +381,9 @@
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                         <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                                             <TextBlock Text="{Binding ProtocolLabel}" FontSize="11.5" Foreground="{StaticResource Accent}" Margin="0,0,8,0"/>
-                                                            <TextBlock Text="{Binding Host}" FontSize="11.5" Foreground="{StaticResource TextDim}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                                                            <TextBlock Text="{Binding Host}" FontSize="11.5" Foreground="{StaticResource TextDim}" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
                                                             <TextBlock Text="·" FontSize="11.5" Foreground="{StaticResource TextFaint}" Margin="8,0"/>
-                                                            <TextBlock Text="{Binding FolderPath}" FontSize="11.5" Foreground="{StaticResource TextFaint}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                                                            <TextBlock Text="{Binding FolderPath}" FontSize="11.5" Foreground="{StaticResource TextFaint}" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
                                                         </StackPanel>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
