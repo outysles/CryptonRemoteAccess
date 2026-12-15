@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Crypton.RemoteAccess.App.Mvvm;
 using Crypton.RemoteAccess.App.Services;
 using Crypton.RemoteAccess.App.Sessions;
+using Crypton.RemoteAccess.Core.Crypto;
 using Crypton.RemoteAccess.Core.Model;
 using Crypton.RemoteAccess.Core.Security;
 using Crypton.RemoteAccess.Core.Store;
@@ -194,6 +195,28 @@ public sealed class ConnectionEditor : ObservableObject
     }
 }
 
+/// <summary>Yönetim ana ekranındaki erişilebilir sunucu satırı.</summary>
+public sealed class DashboardConnection
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Host { get; init; } = "";
+    public string ProtocolLabel { get; init; } = "";
+    public string FolderPath { get; init; } = "";
+    public string Glyph { get; init; } = "\uE7F4";
+    public string LastConnectedText { get; init; } = "";
+    public bool HasLastConnected { get; init; }
+}
+
+/// <summary>Yönetim ana ekranındaki üst klasör özeti.</summary>
+public sealed class DashboardFolder
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public int ConnectionCount { get; init; }
+    public string ConnectionCountText => ConnectionCount == 1 ? "1 bağlantı" : $"{ConnectionCount} bağlantı";
+}
+
 /// <summary>Klasör ayrıntıları: ad ve alt öğelere uygulanabilen kimlik bilgileri.</summary>
 public sealed class FolderEditor : ObservableObject
 {
@@ -254,7 +277,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             var dlg = new OpenFileDialog { Title = "SSH özel anahtar dosyası", Filter = "Tüm dosyalar|*.*" };
             if (dlg.ShowDialog() == true && Editor != null) Editor.SshKeyPath = dlg.FileName;
         });
-        ShowHome = new RelayCommand(() => ActiveSession = null);
+        ShowHome = new RelayCommand(GoHome);
         ActivateSession = new RelayCommand(p => { if (p is SessionBase s) ActiveSession = s; });
         CloseSession = new RelayCommand(p => Close(p as SessionBase ?? ActiveSession));
         Disconnect = new RelayCommand(() => ActiveSession?.Disconnect(), () => ActiveSession?.IsLive == true);
@@ -263,6 +286,32 @@ public sealed class WorkspaceViewModel : ObservableObject
         ToggleSettings = new RelayCommand(() => { ShowSettings = !ShowSettings; ActiveSession = null; });
         SaveFolder = new AsyncCommand(SaveFolderAsync, () => FolderEditor != null && !Busy);
         ImportMRemoteNg = new AsyncCommand(ImportMRemoteNgAsync, () => !Busy);
+        ExportConnections = new AsyncCommand(ExportConnectionsAsync, () => !Busy);
+        ImportConnections = new AsyncCommand(ImportConnectionsAsync, () => !Busy);
+        ConnectDashboard = new RelayCommand(p =>
+        {
+            var id = p switch
+            {
+                DashboardConnection d => d.Id,
+                Guid g => g,
+                _ => (Guid?)null,
+            };
+            if (id is Guid cid) ConnectTo(cid);
+        });
+        OpenDashboardConnection = new RelayCommand(p =>
+        {
+            if (p is not DashboardConnection d) return;
+            ShowSettings = false;
+            ActiveSession = null;
+            if (Find(Roots, d.Id) is { } node) node.IsSelected = true;
+        });
+        OpenDashboardFolder = new RelayCommand(p =>
+        {
+            if (p is not DashboardFolder f) return;
+            ShowSettings = false;
+            ActiveSession = null;
+            if (Find(Roots, f.Id) is { } node) node.IsSelected = true;
+        });
         Settings = new SettingsViewModel(app);
         Reload();
     }
@@ -276,6 +325,8 @@ public sealed class WorkspaceViewModel : ObservableObject
     public bool HasFolderEditor => FolderEditor != null;
     public ICommand SaveFolder { get; }
     public ICommand ImportMRemoteNg { get; }
+    public ICommand ExportConnections { get; }
+    public ICommand ImportConnections { get; }
 
     private async Task SaveFolderAsync()
     {
@@ -419,12 +470,135 @@ public sealed class WorkspaceViewModel : ObservableObject
         finally { Busy = false; }
     }
 
+    // ---------------- Crypton bağlantı paketi (dışa / içe aktar) ----------------
+
+    private async Task ExportConnectionsAsync()
+    {
+        var snap = Store.Snapshot();
+        if (snap.Folders.Count == 0 && snap.Connections.Count == 0)
+        {
+            Dialogs.Info("Bağlantıları dışa aktar", "Dışa aktarılacak klasör veya bağlantı yok.");
+            return;
+        }
+
+        using var passphrase = Dialogs.AskNewPassword(
+            "Dışa aktarım parolası",
+            "Bağlantı paketi kullanıcı adları ve parolalar dahil tüm ağacı içerir. Bu dosyayı açmak için bir parola belirleyin (kasa ana parolanızdan farklı olabilir):");
+        if (passphrase == null) { SetStatus("Dışa aktarma iptal edildi."); return; }
+
+        var dlg = new SaveFileDialog
+        {
+            Title = "Bağlantı paketini kaydet",
+            FileName = $"CryptonBaglantilar-{DateTime.Now:yyyyMMdd-HHmm}{ConnectionsPack.FileExtension}",
+            Filter = ConnectionsPack.FileFilter,
+        };
+        if (dlg.ShowDialog() != true) { SetStatus("Dışa aktarma iptal edildi."); return; }
+
+        Busy = true;
+        try
+        {
+            using var utf8 = PasswordInput.ToUtf8(passphrase);
+            var path = dlg.FileName;
+            await Task.Run(() =>
+            {
+                var kdf = Argon2.Calibrate();
+                ConnectionsPack.ExportToFile(path, snap, utf8.Span, kdf);
+            });
+            _app.Log.Write(SecurityEventType.ConnectionsPackExported, true,
+                $"{snap.Folders.Count} klasör, {snap.Connections.Count} bağlantı dışa aktarıldı.");
+            SetStatus($"Bağlantı paketi kaydedildi: {dlg.FileName}");
+        }
+        catch (Exception ex)
+        {
+            _app.Log.Write(SecurityEventType.ConnectionsPackExported, false, ErrorText.ToUserMessage(ex));
+            SetStatus("Dışa aktarılamadı: " + ErrorText.ToUserMessage(ex), true);
+        }
+        finally { Busy = false; }
+    }
+
+    private async Task ImportConnectionsAsync()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Crypton bağlantı paketini seçin",
+            Filter = ConnectionsPack.FileFilter + "|Tüm dosyalar|*.*",
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        ConnectionsPack.PackResult? pack = null;
+        for (var attempt = 0; attempt < 4 && pack == null; attempt++)
+        {
+            using var secure = Dialogs.AskPassword(
+                "Paket parolası",
+                attempt == 0
+                    ? "Bu dosya dışa aktarımda belirlediğiniz parola ile şifrelenmiş. Paket parolasını girin:"
+                    : "Parola çözülemedi. Paket parolasını tekrar girin:");
+            if (secure == null) { SetStatus("İçe aktarma iptal edildi."); return; }
+            try
+            {
+                using var utf8 = PasswordInput.ToUtf8(secure);
+                var path = dlg.FileName;
+                pack = await Task.Run(() => ConnectionsPack.ImportFile(path, utf8.Span));
+            }
+            catch (WrongPasswordException)
+            {
+                if (attempt == 3)
+                {
+                    SetStatus("Paket parolası doğrulanamadı; içe aktarma yapılmadı.", true);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                SetStatus("İçe aktarılamadı: " + ErrorText.ToUserMessage(ex), true);
+                return;
+            }
+        }
+        if (pack == null) { SetStatus("Paket parolası doğrulanamadı; içe aktarma yapılmadı.", true); return; }
+
+        var mode = Dialogs.AskConnectionsImportMode(pack.FolderCount, pack.ConnectionCount);
+        if (mode == null) { SetStatus("İçe aktarma iptal edildi."); return; }
+
+        Busy = true;
+        try
+        {
+            var chosen = mode.Value;
+            var data = pack.Data;
+            await Store.MutateAsync(d => ConnectionsPack.ApplyImport(d, data, chosen));
+            _app.Log.Write(SecurityEventType.ConnectionsPackImported, true,
+                $"{pack.FolderCount} klasör, {pack.ConnectionCount} bağlantı ({chosen}).");
+            Reload();
+            var modeText = chosen switch
+            {
+                ConnectionsPack.ImportMode.Replace => "mevcut ağaç değiştirildi",
+                ConnectionsPack.ImportMode.Merge => "mevcut ağaca birleştirildi",
+                _ => "yeni kök klasöre aktarıldı",
+            };
+            SetStatus($"İçe aktarıldı: {pack.FolderCount} klasör, {pack.ConnectionCount} bağlantı ({modeText}).");
+        }
+        catch (Exception ex)
+        {
+            _app.Log.Write(SecurityEventType.ConnectionsPackImported, false, ErrorText.ToUserMessage(ex));
+            SetStatus("İçe aktarılamadı, kasa değişmedi: " + ErrorText.ToUserMessage(ex), true);
+        }
+        finally { Busy = false; }
+    }
+
     public AppController App => _app;
     public SettingsViewModel Settings { get; }
     public ObservableCollection<TreeItem> Roots { get; } = new();
     public ObservableCollection<SessionBase> Sessions { get; } = new();
+    public ObservableCollection<DashboardConnection> DashboardConnections { get; } = new();
+    public ObservableCollection<DashboardFolder> DashboardFolders { get; } = new();
 
     public TreeItem? SelectedItem { get => _selectedItem; private set => Set(ref _selectedItem, value); }
+    public int ConnectionCount { get; private set; }
+    public int FolderCount { get; private set; }
+    public bool HasDashboardConnections => DashboardConnections.Count > 0;
+    public bool HasDashboardFolders => DashboardFolders.Count > 0;
+    public string DashboardSummary =>
+        $"{ConnectionCount} bağlantı · {FolderCount} klasör" +
+        (LiveSessionCount > 0 ? $" · {LiveSessionCount} aktif oturum" : "");
     public ConnectionEditor? Editor
     {
         get => _editor;
@@ -472,11 +646,97 @@ public sealed class WorkspaceViewModel : ObservableObject
     public ICommand Reconnect { get; }
     public ICommand FullScreen { get; }
     public ICommand ToggleSettings { get; }
+    public ICommand ConnectDashboard { get; }
+    public ICommand OpenDashboardConnection { get; }
+    public ICommand OpenDashboardFolder { get; }
 
     private void SetStatus(string text, bool error = false)
     {
         Status = text;
         StatusIsError = error;
+    }
+
+    /// <summary>Yönetim sekmesi: düzenleyicileri kapatır, seçimi temizler ve ana panoyu gösterir.</summary>
+    private void GoHome()
+    {
+        ActiveSession = null;
+        ShowSettings = false;
+        Editor = null;
+        FolderEditor = null;
+        ClearTreeSelection();
+        RefreshDashboard();
+        SetStatus("Yönetim");
+    }
+
+    private void ClearTreeSelection()
+    {
+        void Walk(TreeItem i)
+        {
+            if (i.IsSelected) i.IsSelected = false;
+            foreach (var c in i.Children) Walk(c);
+        }
+        foreach (var r in Roots) Walk(r);
+        SelectedItem = null;
+    }
+
+    private void RefreshDashboard()
+    {
+        ConnectionCount = _data.Connections.Count;
+        FolderCount = _data.Folders.Count;
+        Raise(nameof(ConnectionCount));
+        Raise(nameof(FolderCount));
+        Raise(nameof(DashboardSummary));
+        Raise(nameof(LiveSessionCount));
+
+        DashboardFolders.Clear();
+        var cmp = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), true);
+        foreach (var f in _data.Folders.Where(x => x.ParentId == null || _data.Folders.All(p => p.Id != x.ParentId))
+                     .OrderBy(x => x.SortOrder).ThenBy(x => x.Name, cmp))
+        {
+            var ids = _data.GetSubtree(f.Id);
+            DashboardFolders.Add(new DashboardFolder
+            {
+                Id = f.Id,
+                Name = f.Name,
+                ConnectionCount = _data.Connections.Count(c => c.FolderId is Guid fid && ids.Contains(fid)),
+            });
+        }
+        Raise(nameof(HasDashboardFolders));
+
+        DashboardConnections.Clear();
+        var ordered = _data.Connections
+            .OrderByDescending(c => c.LastConnected.HasValue)
+            .ThenByDescending(c => c.LastConnected)
+            .ThenBy(c => c.Name, cmp)
+            .Take(24);
+        foreach (var c in ordered)
+        {
+            DashboardConnections.Add(new DashboardConnection
+            {
+                Id = c.Id,
+                Name = c.Name,
+                Host = c.Host,
+                ProtocolLabel = c.Protocol == RemoteProtocol.Rdp ? "RDP" : "SSH",
+                FolderPath = c.FolderId is Guid fid ? _data.GetFolderPath(fid) : "En üst düzey",
+                Glyph = c.Protocol == RemoteProtocol.Rdp ? "\uE7F4" : "\uE756",
+                HasLastConnected = c.LastConnected.HasValue,
+                LastConnectedText = c.LastConnected is DateTimeOffset t
+                    ? RelativeTime(t)
+                    : "Henüz bağlanılmadı",
+            });
+        }
+        Raise(nameof(HasDashboardConnections));
+    }
+
+    private static string RelativeTime(DateTimeOffset when)
+    {
+        var local = when.ToLocalTime();
+        var span = DateTimeOffset.Now - local;
+        if (span.TotalMinutes < 1) return "Az önce";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} dk önce";
+        if (span.TotalHours < 24) return $"{(int)span.TotalHours} sa önce";
+        if (span.TotalDays < 7) return $"{(int)span.TotalDays} gün önce";
+        return local.ToString("dd.MM.yyyy HH:mm", CultureInfo.GetCultureInfo("tr-TR"));
     }
 
     // ---------------- Kilit ----------------
@@ -490,13 +750,26 @@ public sealed class WorkspaceViewModel : ObservableObject
         FolderEditor = null;
         SelectedItem = null;
         Roots.Clear();
+        DashboardConnections.Clear();
+        DashboardFolders.Clear();
         _data = new RaData();
+        ConnectionCount = 0;
+        FolderCount = 0;
+        Raise(nameof(ConnectionCount));
+        Raise(nameof(FolderCount));
+        Raise(nameof(DashboardSummary));
+        Raise(nameof(HasDashboardConnections));
+        Raise(nameof(HasDashboardFolders));
     }
 
     public void OnUnlocked()
     {
         IsLocked = false;
         Reload();
+        // Kasa açılışında yönetim panosu; klasör/bağlantı formu ağaç seçilince açılır.
+        Editor = null;
+        FolderEditor = null;
+        ClearTreeSelection();
     }
 
     // ---------------- Ağaç ----------------
@@ -527,6 +800,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         foreach (var c in _data.Connections.Where(x => x.FolderId == null || _data.Folders.All(f => f.Id != x.FolderId)).OrderBy(x => x.SortOrder).ThenBy(x => x.Name, cmp))
             Roots.Add(BuildConn(c));
         ApplyFilter();
+        RefreshDashboard();
         if (selected is Guid id && Find(Roots, id) is { } again)
         {
             _selectedItem = again;
@@ -807,11 +1081,15 @@ public sealed class WorkspaceViewModel : ObservableObject
             Sessions.Add(session);
             ActiveSession = session;
             Raise(nameof(LiveSessionCount));
+            Raise(nameof(DashboardSummary));
             _app.Log.Write(SecurityEventType.SessionStarted, true, $"{(conn.Protocol == RemoteProtocol.Rdp ? "RDP" : "SSH")} → {conn.Host}:{conn.EffectivePort}");
+            var now = DateTimeOffset.UtcNow;
+            if (_data.Connections.FirstOrDefault(x => x.Id == cid) is { } local) local.LastConnected = now;
+            RefreshDashboard();
             _ = store.MutateAsync(d =>
             {
                 var c = d.Connections.FirstOrDefault(x => x.Id == cid);
-                if (c != null) c.LastConnected = DateTimeOffset.UtcNow;
+                if (c != null) c.LastConnected = now;
             });
         }
         catch (Exception ex)
@@ -824,6 +1102,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     private void OnSessionStateChanged(SessionBase s, SessionState state)
     {
         Raise(nameof(LiveSessionCount));
+        Raise(nameof(DashboardSummary));
         if (state == SessionState.Failed) _app.Log.Write(SecurityEventType.SessionFailed, false, $"{s.Target}: {s.StatusText}");
         else if (state == SessionState.Disconnected) _app.Log.Write(SecurityEventType.SessionEnded, true, s.Target);
         CommandManager.InvalidateRequerySuggested();
@@ -839,6 +1118,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         if (ReferenceEquals(ActiveSession, s))
             ActiveSession = Sessions.Count == 0 ? null : Sessions[Math.Clamp(idx - 1, 0, Sessions.Count - 1)];
         Raise(nameof(LiveSessionCount));
+        Raise(nameof(DashboardSummary));
     }
 
     public void CloseAll()
@@ -867,7 +1147,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     private int _section;
 
-    /// <summary>Alt menü: 0 Genel, 1 Ana parola, 2 Yedek ve veriler, 3 Güvenlik olayları.</summary>
+    /// <summary>Alt menü: 0 Hareketsizlikte kilitle, 1 Ana parolayı değiştir, 2 Yedek ve veriler, 3 Bağlantıları aktar, 4 Güvenlik olayları.</summary>
     public int Section
     {
         get => _section;
@@ -878,13 +1158,15 @@ public sealed class SettingsViewModel : ObservableObject
             Raise(nameof(IsGeneral));
             Raise(nameof(IsPassword));
             Raise(nameof(IsData));
+            Raise(nameof(IsConnectionsPack));
             Raise(nameof(IsEvents));
         }
     }
     public bool IsGeneral => Section == 0;
     public bool IsPassword => Section == 1;
     public bool IsData => Section == 2;
-    public bool IsEvents => Section == 3;
+    public bool IsConnectionsPack => Section == 3;
+    public bool IsEvents => Section == 4;
 
     public int InactivityMinutes { get; set; }
     public int ClipboardSeconds { get; set; }

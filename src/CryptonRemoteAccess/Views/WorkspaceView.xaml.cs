@@ -51,6 +51,26 @@ public partial class WorkspaceView : UserControl
         }
     }
 
+    /// <summary>Dashboard sunucu satırında çift tıklayınca bağlanır.</summary>
+    private void DashboardConnection_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount < 2) return;
+        if (sender is FrameworkElement { DataContext: DashboardConnection d } && DataContext is WorkspaceViewModel vm)
+        {
+            vm.ConnectTo(d.Id);
+            e.Handled = true;
+        }
+    }
+
+    private void DashboardFolder_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DashboardFolder f } && DataContext is WorkspaceViewModel vm)
+        {
+            vm.OpenDashboardFolder.Execute(f);
+            e.Handled = true;
+        }
+    }
+
     // ---------------- Sürükle-bırak ----------------
 
     private const string DragFormat = "CryptonRemoteAccess.TreeItem";

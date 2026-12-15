@@ -18,6 +18,8 @@ public enum SecurityEventType
     ConnectionDeleted = 10,
     BackupCreated = 11,
     BackupRestored = 12,
+    ConnectionsPackExported = 13,
+    ConnectionsPackImported = 14,
 }
 
 public sealed class SecurityEvent
@@ -43,6 +45,8 @@ public sealed class SecurityEvent
         SecurityEventType.ConnectionDeleted => "Bağlantı silindi",
         SecurityEventType.BackupCreated => "Yedek oluşturuldu",
         SecurityEventType.BackupRestored => "Yedekten geri yükleme",
+        SecurityEventType.ConnectionsPackExported => "Bağlantı paketi dışa aktarıldı",
+        SecurityEventType.ConnectionsPackImported => "Bağlantı paketi içe aktarıldı",
         _ => "Olay (" + (int)Type + ")",
     };
 

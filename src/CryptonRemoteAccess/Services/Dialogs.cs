@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Crypton.RemoteAccess.Core.Tools;
 
 namespace Crypton.RemoteAccess.App.Services;
 
@@ -161,5 +162,131 @@ public static class Dialogs
         var shown = w.ShowDialog() == true;
         pb.Clear();
         return shown ? result : null;
+    }
+
+    /// <summary>Yeni parola + tekrar. Dönen SecureString'i çağıran Dispose etmelidir.</summary>
+    public static SecureString? AskNewPassword(string title, string prompt, int minLength = 8)
+    {
+        var w = NewWindow(title, width: 480);
+        var pb1 = new PasswordBox();
+        var pb2 = new PasswordBox { Margin = new Thickness(0, 8, 0, 0) };
+        var ok = Btn("Tamam", accent: true);
+        ok.IsDefault = true;
+        var cancel = Btn("İptal");
+        cancel.IsCancel = true;
+        SecureString? result = null;
+        var err = FieldError();
+        ok.Click += (_, _) =>
+        {
+            if (pb1.SecurePassword.Length == 0)
+            {
+                err.Text = "Parola zorunludur.";
+                err.Visibility = Visibility.Visible;
+                Shake.Flag(pb1);
+                return;
+            }
+            if (pb1.SecurePassword.Length < minLength)
+            {
+                err.Text = $"Parola en az {minLength} karakter olmalı.";
+                err.Visibility = Visibility.Visible;
+                Shake.Flag(pb1);
+                return;
+            }
+            if (!PasswordInput.AreEqual(pb1.SecurePassword, pb2.SecurePassword))
+            {
+                err.Text = "Parolalar aynı değil.";
+                err.Visibility = Visibility.Visible;
+                Shake.Flag(pb2);
+                return;
+            }
+            result = pb1.SecurePassword.Copy();
+            w.DialogResult = true;
+        };
+        void ClearErr(object? _, RoutedEventArgs __)
+        {
+            err.Visibility = Visibility.Collapsed;
+            Shake.Clear(pb1);
+            Shake.Clear(pb2);
+        }
+        pb1.PasswordChanged += ClearErr;
+        pb2.PasswordChanged += ClearErr;
+        var root = new StackPanel { Margin = new Thickness(20) };
+        root.Children.Add(Text(prompt));
+        root.Children.Add(Text("Parola", "Label"));
+        root.Children.Add(pb1);
+        root.Children.Add(Text("Parola (tekrar)", "Label"));
+        root.Children.Add(pb2);
+        root.Children.Add(err);
+        root.Children.Add(Buttons(ok, cancel));
+        w.Content = root;
+        w.Loaded += (_, _) => pb1.Focus();
+        var shown = w.ShowDialog() == true;
+        pb1.Clear();
+        pb2.Clear();
+        return shown ? result : null;
+    }
+
+    /// <summary>Bağlantı paketi içe aktarım modu. İptalde null.</summary>
+    public static ConnectionsPack.ImportMode? AskConnectionsImportMode(int folderCount, int connectionCount)
+    {
+        var w = NewWindow("Bağlantı paketini içe aktar", width: 520);
+        var newRoot = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Yeni kök klasöre aktar (önerilen)\nÖrn. \"İçe aktarım (tarih)\" altına yerleştirilir; mevcut ağaç korunur.",
+            },
+            IsChecked = true,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        var merge = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Mevcut ağaca birleştir\nPaket kökündeki klasör ve bağlantılar mevcut kök seviyesine eklenir.",
+            },
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        var replace = new RadioButton
+        {
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Tümünü değiştir\nMevcut klasör ve bağlantılar silinir; yalnızca paket içeriği kalır.",
+            },
+            Margin = new Thickness(0, 0, 0, 4),
+        };
+        var ok = Btn("İçe aktar", accent: true);
+        ok.IsDefault = true;
+        var cancel = Btn("İptal");
+        cancel.IsCancel = true;
+        ConnectionsPack.ImportMode? result = null;
+        ok.Click += (_, _) =>
+        {
+            if (replace.IsChecked == true)
+            {
+                if (!Confirm("Tümünü değiştir",
+                        "Mevcut tüm klasör ve bağlantılar kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+                        "Sil ve içe aktar", danger: true,
+                        requireCheck: "Mevcut bağlantı ağacını silmeyi onaylıyorum"))
+                    return;
+                result = ConnectionsPack.ImportMode.Replace;
+            }
+            else if (merge.IsChecked == true)
+                result = ConnectionsPack.ImportMode.Merge;
+            else
+                result = ConnectionsPack.ImportMode.NewRootFolder;
+            w.DialogResult = true;
+        };
+        var root = new StackPanel { Margin = new Thickness(20) };
+        root.Children.Add(Text($"{folderCount} klasör ve {connectionCount} bağlantı içe aktarılacak (kimlik bilgileri, yapı ve RDP/SSH ayarlarıyla). Dosya şifreli bir Crypton bağlantı paketidir; kasa yedeğinden (.cra) farklıdır."));
+        root.Children.Add(newRoot);
+        root.Children.Add(merge);
+        root.Children.Add(replace);
+        root.Children.Add(Buttons(ok, cancel));
+        w.Content = root;
+        return w.ShowDialog() == true ? result : null;
     }
 }

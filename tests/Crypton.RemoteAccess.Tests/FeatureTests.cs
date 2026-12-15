@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Crypton.RemoteAccess.Core.Crypto;
 using Crypton.RemoteAccess.Core.Model;
 using Crypton.RemoteAccess.Core.Tools;
 using Org.BouncyCastle.Crypto.Engines;
@@ -236,5 +237,124 @@ public class MRemoteNgImportTests
         var xxe = """<?xml version="1.0"?><!DOCTYPE Connections [<!ENTITY x SYSTEM "file:///c:/windows/win.ini">]><Connections>&x;</Connections>""";
         Assert.Throws<CryptonException>(() => MRemoteNgImporter.Parse(xxe, null));
         Assert.Throws<CryptonException>(() => MRemoteNgImporter.Parse("<KeePassFile/>", null));
+    }
+}
+
+public class ConnectionsPackTests
+{
+    private static RaData Sample()
+    {
+        var d = new RaData();
+        var root = new RaFolder
+        {
+            Name = "Şirket",
+            Username = "ortak",
+            Password = "Gizli-1",
+            Domain = "ORNEK",
+            ApplyCredentialsToChildren = true,
+        };
+        var sub = new RaFolder { Name = "DC", ParentId = root.Id, SortOrder = 0 };
+        d.Folders.Add(root);
+        d.Folders.Add(sub);
+        d.Connections.Add(new RaConnection
+        {
+            Name = "DC01",
+            FolderId = sub.Id,
+            Protocol = RemoteProtocol.Rdp,
+            Host = "dc01.ornek.local",
+            Username = "",
+            Password = "",
+            RdpRedirectDrives = true,
+            RdpAdminSession = true,
+            RdpColorDepth = 16,
+        });
+        d.Connections.Add(new RaConnection
+        {
+            Name = "Linux",
+            FolderId = root.Id,
+            Protocol = RemoteProtocol.Ssh,
+            Host = "10.0.0.20",
+            Port = 2222,
+            Username = "root",
+            Password = "Kok-2",
+            UseOwnCredentials = true,
+            SortOrder = 1,
+        });
+        return d;
+    }
+
+    [Fact]
+    public void RoundTrip_PreservesTreeCredentialsAndRdp()
+    {
+        var src = Sample();
+        var pw = Encoding.UTF8.GetBytes("Paket-Parola-42");
+        var kdf = Crypton.RemoteAccess.Core.Crypto.KdfParameters.TestFast;
+        var bytes = ConnectionsPack.Export(src, pw, kdf);
+        Assert.True(bytes.AsSpan()[..8].SequenceEqual("CRYPCON1"u8));
+
+        var imported = ConnectionsPack.Import(bytes, pw).Data;
+        Assert.Equal(2, imported.Folders.Count);
+        Assert.Equal(2, imported.Connections.Count);
+
+        var sirket = imported.Folders.Single(f => f.Name == "Şirket");
+        Assert.Equal("Gizli-1", sirket.Password);
+        Assert.True(sirket.ApplyCredentialsToChildren);
+        var dc = imported.Folders.Single(f => f.Name == "DC");
+        Assert.Equal(sirket.Id, dc.ParentId);
+
+        var dc01 = imported.Connections.Single(c => c.Name == "DC01");
+        Assert.Equal(dc.Id, dc01.FolderId);
+        Assert.True(dc01.RdpRedirectDrives);
+        Assert.True(dc01.RdpAdminSession);
+        Assert.Equal(16, dc01.RdpColorDepth);
+
+        var ssh = imported.Connections.Single(c => c.Name == "Linux");
+        Assert.Equal(RemoteProtocol.Ssh, ssh.Protocol);
+        Assert.Equal(2222, ssh.Port);
+        Assert.Equal("Kok-2", ssh.Password);
+        Assert.True(ssh.UseOwnCredentials);
+    }
+
+    [Fact]
+    public void WrongPassword_Rejected()
+    {
+        var bytes = ConnectionsPack.Export(Sample(), "dogru"u8, Crypton.RemoteAccess.Core.Crypto.KdfParameters.TestFast);
+        Assert.Throws<WrongPasswordException>(() => ConnectionsPack.Import(bytes, "yanlis"u8));
+    }
+
+    [Fact]
+    public void ApplyImport_NewRoot_KeepsExisting()
+    {
+        var target = Sample();
+        var existingFolders = target.Folders.Count;
+        var pack = ConnectionsPack.Import(
+            ConnectionsPack.Export(Sample(), "pw"u8, Crypton.RemoteAccess.Core.Crypto.KdfParameters.TestFast),
+            "pw"u8).Data;
+        var packFolderCount = pack.Folders.Count;
+        ConnectionsPack.ApplyImport(target, pack, ConnectionsPack.ImportMode.NewRootFolder, "İçe aktarım (test)");
+        Assert.Equal(existingFolders + 1 + packFolderCount, target.Folders.Count);
+        Assert.Contains(target.Folders, f => f.Name == "İçe aktarım (test)" && f.ParentId == null);
+    }
+
+    [Fact]
+    public void ApplyImport_Replace_ClearsExisting()
+    {
+        var target = Sample();
+        target.Connections.Add(new RaConnection { Name = "Eski", Host = "eski.local" });
+        var pack = ConnectionsPack.Import(
+            ConnectionsPack.Export(Sample(), "pw"u8, Crypton.RemoteAccess.Core.Crypto.KdfParameters.TestFast),
+            "pw"u8).Data;
+        var expectedFolders = pack.Folders.Count;
+        var expectedConns = pack.Connections.Count;
+        ConnectionsPack.ApplyImport(target, pack, ConnectionsPack.ImportMode.Replace);
+        Assert.Equal(expectedFolders, target.Folders.Count);
+        Assert.Equal(expectedConns, target.Connections.Count);
+        Assert.DoesNotContain(target.Connections, c => c.Name == "Eski");
+    }
+
+    [Fact]
+    public void NotAVaultFile()
+    {
+        Assert.Throws<VaultFormatException>(() => ConnectionsPack.Import("CRYPTRA1"u8.ToArray().Concat(new byte[100]).ToArray(), "x"u8));
     }
 }

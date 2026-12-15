@@ -22,7 +22,7 @@
 
                 <Button DockPanel.Dock="Right" Content="Kilitle  (Ctrl+L)" Click="Lock_Click" Margin="10,0,0,0"
                         Visibility="{Binding App.IsUnlocked, Converter={StaticResource BoolToVis}}"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconOnlyButton}" Content="&#xE713;" ToolTip="Ayarlar ve güvenlik"
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconOnlyButton}" Content="&#xE713;" ToolTip="Ayarlar"
                         Command="{Binding Workspace.ToggleSettings}" Visibility="{Binding App.IsUnlocked, Converter={StaticResource BoolToVis}}"/>
             </DockPanel>
         </Border>
