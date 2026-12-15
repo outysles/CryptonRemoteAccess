@@ -1,4 +1,4 @@
-﻿using System.Security;
+using System.Security;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -91,41 +91,121 @@ public static class Dialogs
     /// <summary>Onay. <paramref name="requireCheck"/> verilirse onay kutusu işaretlenmeden düğme etkinleşmez.</summary>
     public static bool Confirm(string title, string message, string confirmText = "Evet", bool danger = false, string? requireCheck = null)
     {
-        var w = NewWindow(title);
+        var w = NewWindow(title, width: 440);
         var ok = Btn(confirmText, accent: !danger, danger: danger);
         var cancel = Btn("Vazgeç");
         cancel.IsCancel = true;
         cancel.IsDefault = true;
         ok.Click += (_, _) => w.DialogResult = true;
-        var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(Text(message));
+
+        var body = new StackPanel { Margin = new Thickness(22, 20, 22, 8) };
+        body.Children.Add(DialogHeader(
+            title,
+            message,
+            glyph: danger ? "\uE7BA" : "\uE946",
+            softBrush: danger ? "DangerSoft" : "AccentSoft",
+            iconBrush: danger ? "Danger" : "Accent"));
+
         if (requireCheck != null)
         {
-            var cb = new CheckBox { Content = new TextBlock { Text = requireCheck, TextWrapping = TextWrapping.Wrap } };
+            var cb = new CheckBox
+            {
+                Margin = new Thickness(0, 14, 0, 0),
+                Content = new TextBlock { Text = requireCheck, TextWrapping = TextWrapping.Wrap },
+            };
             ok.IsEnabled = false;
             cb.Checked += (_, _) => ok.IsEnabled = true;
             cb.Unchecked += (_, _) => ok.IsEnabled = false;
-            root.Children.Add(cb);
+            body.Children.Add(cb);
         }
-        root.Children.Add(Buttons(ok, cancel));
-        w.Content = root;
+
+        var actions = Buttons(ok, cancel);
+        actions.Margin = new Thickness(0);
+        w.Content = DialogShell(body, actions);
         return w.ShowDialog() == true;
     }
 
     public static void Info(string title, string message, bool error = false)
     {
-        var w = NewWindow(title);
-        var ok = Btn("Tamam", accent: true);
+        var w = NewWindow(title, width: 440);
+        var ok = Btn("Tamam", accent: !error, danger: error);
         ok.IsDefault = true;
         ok.IsCancel = true;
         ok.Click += (_, _) => w.DialogResult = true;
-        var root = new StackPanel { Margin = new Thickness(20) };
-        var t = Text(message);
-        if (error) t.Foreground = (Brush)Application.Current.FindResource("Danger");
-        root.Children.Add(t);
-        root.Children.Add(Buttons(ok));
-        w.Content = root;
+
+        var body = new StackPanel { Margin = new Thickness(22, 20, 22, 8) };
+        body.Children.Add(DialogHeader(
+            title,
+            message,
+            glyph: error ? "\uE783" : "\uE946",
+            softBrush: error ? "DangerSoft" : "AccentSoft",
+            iconBrush: error ? "Danger" : "Accent"));
+
+        var actions = Buttons(ok);
+        actions.Margin = new Thickness(0);
+        w.Content = DialogShell(body, actions);
         w.ShowDialog();
+    }
+
+    private static DockPanel DialogHeader(string title, string message, string glyph, string softBrush, string iconBrush)
+    {
+        var icon = new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(8),
+            Background = (Brush)Application.Current.FindResource(softBrush),
+            Margin = new Thickness(0, 0, 14, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock
+            {
+                Text = glyph,
+                Style = (Style)Application.Current.FindResource("Icon"),
+                FontSize = 17,
+                Foreground = (Brush)Application.Current.FindResource(iconBrush),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        DockPanel.SetDock(icon, Dock.Left);
+
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 6),
+        });
+        texts.Children.Add(new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12.5,
+            Foreground = (Brush)Application.Current.FindResource("TextDim"),
+            LineHeight = 18,
+        });
+
+        return new DockPanel { LastChildFill = true, Children = { icon, texts } };
+    }
+
+    private static Border DialogShell(UIElement body, UIElement buttons)
+    {
+        var footer = new Border
+        {
+            Background = (Brush)Application.Current.FindResource("Bg1"),
+            BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(16, 12, 16, 12),
+            Child = buttons,
+        };
+        DockPanel.SetDock(footer, Dock.Bottom);
+
+        return new Border
+        {
+            Background = (Brush)Application.Current.FindResource("Bg0"),
+            Child = new DockPanel { LastChildFill = true, Children = { footer, body } },
+        };
     }
 
     /// <summary>Parola ister. Dönen SecureString'i çağıran Dispose etmelidir.</summary>

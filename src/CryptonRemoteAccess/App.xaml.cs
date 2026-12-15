@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Crypton.RemoteAccess.App.Mvvm;
 using Crypton.RemoteAccess.App.Services;
 using Crypton.RemoteAccess.App.ViewModels;
@@ -44,7 +44,10 @@ public partial class App : Application
     {
         if (_exiting) return;
         var live = _vm?.Workspace?.LiveSessionCount ?? 0;
-        if (live > 0 && !Dialogs.Confirm("Çıkış", $"{live} açık uzak oturum kapatılacak. Çıkılsın mı?", "Çık", danger: true))
+        var sessionText = live == 1
+            ? "1 açık uzak oturum kapatılacak."
+            : $"{live} açık uzak oturum kapatılacak.";
+        if (live > 0 && !Dialogs.Confirm("Çıkış", $"{sessionText} Uygulamadan çıkmak istiyor musunuz?", "Çık", danger: true))
         {
             e.Cancel = true;
             return;
