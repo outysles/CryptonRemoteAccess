@@ -11,8 +11,6 @@
                     <Image Source="{StaticResource LogoImage}" Width="64" Height="64"/>
                     <TextBlock Text="Remote Access" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0"/>
                 </StackPanel>
-                <TextBlock Style="{StaticResource H1}" Text="Kasa Kilitli"/>
-                <TextBlock Text="{Binding Reason}" Style="{StaticResource Hint}" Visibility="{Binding Reason, Converter={StaticResource NullToVis}}"/>
                 <TextBlock Style="{StaticResource Label}" Text="Ana parola"/>
                 <PasswordBox x:Name="Pw" KeyDown="Pw_KeyDown" svc:Shake.Trigger="{Binding PwField.Shake}" svc:Shake.HasError="{Binding PwField.HasError}"/>
                 <TextBlock Style="{StaticResource FieldError}" Text="{Binding PwField.Error}" Visibility="{Binding PwField.HasError, Converter={StaticResource BoolToVis}}"/>
